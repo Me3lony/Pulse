@@ -1,0 +1,52 @@
+using Pulse;
+using System.Text.Json;
+
+int tests = 0;
+void Check(bool ok, string label)
+{
+    if (!ok) throw new Exception(label);
+    Console.WriteLine($"PASS {++tests}: {label}");
+}
+var now = DateTimeOffset.UtcNow;
+var r = new Reading("address", "private", Source.Gatt, 20, Maker: "serial", Vid: 0x1234, Pid: 0xABCD);
+var vm = new Dashboard();
+Check(vm.Apply([r], now).Count == 1, "alert at threshold");
+var d = vm.Devices.Single();
+Check(vm.Apply([r], now).Count == 0, "no repeated notification");
+Check(vm.Apply([r with { Charging = true }], now).Count == 0, "charging suppresses alerts");
+Check(vm.Apply([r with { Level = 19 }], now).Count == 1, "rearm after charge");
+d.Hidden = true;
+vm.Apply([r with { Level = 99 }], now);
+Check(vm.Apply([r], now).Count == 0, "no hidden alerts");
+d.Alias = "personal";
+string report = vm.Report();
+Check(new[] { "personal", "private", "serial", "address" }.All(s => !report.Contains(s)) && report.Contains("ABCD"), "anonymous report");
+vm.Apply([], now);
+Check(d.Data.Level == null && d.Data.Error == Reason.Offline && d.Percent == "—", "no stale percentage");
+vm.Apply([r, r with { Source = Source.Windows, Level = 3 }], now);
+Check(vm.Devices.Count == 1 && d.Data.Level == 20 && d.Name == "personal", "deduplicate and reconnect");
+vm.Apply([r with { Error = Reason.Offline, Source = Source.Bluetooth }, r with { Source = Source.Windows }], now);
+Check(d.Data.Level == null, "offline beats cached property");
+Check((r with { Level = 101 }).Checked().Error == Reason.Invalid && (r with { Level = -1 }).Checked().Level == null, "range");
+Check((r with { Level = 0 }).Checked().Level == 0, "zero is valid");
+Check(Reading.Capacity(null, 42) == null && Reading.Capacity(4, 0) == null && Reading.Capacity(5, 4) == null, "invalid capacity");
+Check(Reading.Capacity(2, 3) == 67, "capacity ratio");
+Check(Protocols.Charging([0, 33, 0]) == true && Protocols.Charging([0, 65, 0]) == false, "BAS charging and active discharge");
+Check(Protocols.Charging([0, 1, 0]) == null && Protocols.Charging([0, 33]) == null && Protocols.Charging([0, 32, 0]) == null, "unknown, truncated and absent");
+byte[] caps = new byte[72];
+caps[0] = 6; caps[15] = 1; caps[20] = 1; caps[44] = 255; caps[56] = 32;
+Check(Protocols.BatteryField(caps, 0, out int max) && max == 255, "battery strength");
+caps[0] = 0x85; caps[56] = 0x64; caps[44] = 100;
+Check(Protocols.BatteryField(caps, 0, out max) && max == 100, "relative charge");
+caps[12] = 1;
+Check(!Protocols.BatteryField(caps, 0, out _) && !Protocols.BatteryField([], 0, out _), "reject ranges and short descriptors");
+caps[12] = 0; caps[0] = 0xff;
+Check(!Protocols.BatteryField(caps, 0, out _), "reject vendor field");
+d = new Device { Data = r };
+for (int i = 0; i < 6; i++) d.Update(r with { Level = 95 - i }, now.AddMinutes(6 * i));
+Check(d.Hours == 9, "remaining hours after sustained discharge");
+d.Update(r with { Level = 92 }, now.AddMinutes(32));
+Check(d.Hours == null, "reset on increase");
+for (int i = 0; i < 1100; i++) d.Update(r, now.AddMinutes(40 + 6 * i));
+Check(d.History.Count == 1000 && d.Hours == null, "bounded history");
+Check(JsonSerializer.Deserialize<Dashboard>(JsonSerializer.Serialize(vm))!.Devices.Single().Alias == "personal", "settings persistence");

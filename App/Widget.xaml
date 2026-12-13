@@ -1,0 +1,30 @@
+<Window x:Class="Pulse.Widget" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:p="clr-namespace:Pulse"
+ Title="PULSE" SizeToContent="WidthAndHeight" WindowStyle="None" ResizeMode="NoResize"
+ AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False" FontFamily="Segoe UI"
+ UseLayoutRounding="True">
+ <Border x:Name="Surface" Margin="18" CornerRadius="23" BorderThickness="1" Padding="10">
+  <Border.Effect><DropShadowEffect BlurRadius="22" ShadowDepth="4" Opacity=".24"/></Border.Effect>
+  <StackPanel>
+   <Grid x:Name="Head" Margin="10,4,8,7">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+     <Path x:Name="Mark" Data="M1 14V7 M5 18V2 M9 13V2 M13 11V3 M17 9V5" StrokeThickness="2.4"
+       StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+     <TextBlock Text="P U L S E" Margin="10,0" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+    </StackPanel>
+    <TextBlock Text="•••" x:Name="More" Cursor="Hand" HorizontalAlignment="Right" FontSize="14" Padding="6,1"/>
+   </Grid>
+   <TextBlock x:Name="Empty" Margin="12,8" MaxWidth="240" TextWrapping="Wrap"/>
+   <ScrollViewer x:Name="Viewport" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+    <ItemsControl ItemsSource="{Binding Visible}">
+     <ItemsControl.ItemsPanel><ItemsPanelTemplate>
+       <WrapPanel Orientation="{Binding Flow}" MaxWidth="{Binding Limit}"/>
+     </ItemsPanelTemplate></ItemsControl.ItemsPanel>
+     <ItemsControl.ItemTemplate><DataTemplate>
+      <p:Tile/>
+     </DataTemplate></ItemsControl.ItemTemplate>
+    </ItemsControl>
+   </ScrollViewer>
+  </StackPanel>
+ </Border>
+</Window>

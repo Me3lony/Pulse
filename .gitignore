@@ -1,0 +1,8 @@
+bin/
+obj/
+out/
+.vs/
+*.user
+*.pfx
+state*.json
+ui-tests/
