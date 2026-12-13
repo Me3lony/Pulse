@@ -12,8 +12,8 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
       - run: dotnet build -c Release
@@ -23,7 +23,7 @@ jobs:
         run: |
           $p = Start-Process out/app/PULSE.exe -ArgumentList '--smoke' -PassThru
           if (!$p.WaitForExit(30000) -or $p.ExitCode -ne 0) { throw 'Startup failed' }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: WPF-demo-captures
           path: ui-tests/*.png
@@ -33,7 +33,7 @@ jobs:
           $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
           if (!(Test-Path $nsis)) { choco install nsis -y --no-progress }
           python package.py "$nsis"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: PULSE-win-x64
           path: |
@@ -46,12 +46,18 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: PULSE-win-x64
+      - uses: actions/checkout@v6
+        with:
+          path: source
+          persist-credentials: false
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
           flags=()
           [[ "$GITHUB_REF_NAME" != *-* ]] || flags+=(--prerelease)
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${flags[@]}" PULSE-* SHA256SUMS.txt
+          notes=(--generate-notes)
+          if [[ "$GITHUB_REF_NAME" == "v0.1.0-alpha" ]]; then notes=(--notes-file source/docs/alpha.md); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag "${notes[@]}" "${flags[@]}" PULSE-* SHA256SUMS.txt

@@ -14,7 +14,7 @@ This is an experimental build. No hardware combination has been verified yet. A 
 
 ## Install
 
-Choose one asset when available in Releases. If there are no assets, see the build guide.
+Choose one of the files in [Releases](https://github.com/Me3lony/Pulse/releases/tag/v0.1.0-alpha).
 
 | Download | How to start |
 | --- | --- |
@@ -32,9 +32,14 @@ The .NET runtime is bundled. Alpha binaries are unsigned. Compare the output of 
 5. In **Devices**, edit a name, use the arrows to reorder, hide a device or change its alert threshold. Zero disables alerts. Hidden devices stay in diagnostics. Windows notification settings can silence tray alerts.
 6. Read the history under each device. An estimate appears after at least four samples, 30 minutes and a three-point drop in one discharge session. It assumes the same usage continues. A bolt requires an explicit charging signal.
 
-![Six layouts, illustrative values only](assets/layouts.svg)
+## On Windows
 
-*Design mockups with example values. Hardware support is tracked separately.*
+Captured from the running WPF interface with demo data. [All six layouts](assets/windows) · [Design mockup](assets/layouts.svg)
+
+<p>
+  <img src="assets/windows/demo-Rings.png" width="322" alt="Rings">
+  <img src="assets/windows/demo-Detailed.png" width="332" alt="Detailed">
+</p>
 
 ## Compatibility
 
