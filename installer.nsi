@@ -28,7 +28,7 @@ Section
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\PULSE.lnk" "$INSTDIR\PULSE.exe"
   WriteRegStr HKCU "${Key}" "DisplayName" "PULSE"
-  WriteRegStr HKCU "${Key}" "DisplayVersion" "0.1.0-alpha"
+  WriteRegStr HKCU "${Key}" "DisplayVersion" "0.1.1-preview.1"
   WriteRegStr HKCU "${Key}" "DisplayIcon" "$INSTDIR\PULSE.exe"
   WriteRegStr HKCU "${Key}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd

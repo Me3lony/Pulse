@@ -6,6 +6,10 @@
 
 Keep an eye on a mouse, keyboard, headset or controller without opening several vendor utilities. PULSE is a small, native Windows widget that reads available battery telemetry locally. No account, ads, analytics or cloud service.
 
+**[Download 0.1.1 Preview for USB receiver diagnostics](https://github.com/Me3lony/Pulse/releases/download/v0.1.1-preview.1/PULSE-0.1.1-preview.1-win-x64.zip)** · [Testing guide](docs/receiver-preview.md)
+
+For duplicate devices or access errors, quit PULSE from the tray and extract the test ZIP into a new folder. It uses separate preferences. No new model support has been verified.
+
 **0.1.0-alpha · Windows 10 build 19041+ / Windows 11 · x64 · MIT**
 
 [Release downloads](https://github.com/Me3lony/PULSE/releases) · [Compatibility](docs/compatibility.md) · [Build guide](CONTRIBUTING.md)

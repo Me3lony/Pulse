@@ -11,6 +11,8 @@ jobs:
   build:
     runs-on: windows-2025
     timeout-minutes: 20
+    env:
+      ReceiverPreview: ${{ github.ref == 'refs/tags/v0.1.1-preview.1' && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-dotnet@v5
@@ -28,7 +30,11 @@ jobs:
           name: WPF-demo-captures
           path: ui-tests/*.png
           if-no-files-found: error
+      - name: Package isolated preview
+        if: env.ReceiverPreview == 'true'
+        run: python package.py --preview
       - name: Package
+        if: env.ReceiverPreview != 'true'
         run: |
           $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
           if (!(Test-Path $nsis)) { choco install nsis -y --no-progress }
@@ -60,4 +66,5 @@ jobs:
           [[ "$GITHUB_REF_NAME" != *-* ]] || flags+=(--prerelease)
           notes=(--generate-notes)
           if [[ "$GITHUB_REF_NAME" == "v0.1.0-alpha" ]]; then notes=(--notes-file source/docs/alpha.md); fi
+          if [[ "$GITHUB_REF_NAME" == "v0.1.1-preview.1" ]]; then notes=(--notes-file source/docs/preview-release.md); fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag "${notes[@]}" "${flags[@]}" PULSE-* SHA256SUMS.txt

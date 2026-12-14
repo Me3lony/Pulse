@@ -19,7 +19,7 @@ flowchart LR
 
 Each scan starts every two minutes after launch, or on demand. Overlapping refreshes are skipped. The HID reader runs on a worker. A 15-second adapter wait limit allows other results through. It does not cancel a blocked OS call. A pending adapter task is reused until completion. Missing rows become disconnected, including during adapter failures. Automatic recovery means rediscovery after Windows reconnects, without forcing a pairing or waking disconnected devices intentionally.
 
-**Storage** uses replace-on-save JSON under LocalAppData. Keys are SHA-256 digests of local IDs, not anonymized public identifiers. Names and history stay local. The report serializer explicitly projects source, reason and numeric hardware IDs only. No raw device path, identifier, sample, free text, timestamp or exception is exported.
+**Storage** uses replace-on-save JSON under LocalAppData. Keys are SHA-256 digests of local IDs, not anonymized public identifiers. Names and history stay local. The report serializer explicitly projects source, reason, numeric hardware IDs, HID usage and report lengths, and Windows error codes. No raw device path, identifier, sample, free text, timestamp or exception is exported.
 
 **Presentation** uses WPF device-independent pixels, PerMonitorV2, a display-change recovery check, an optional bottom window layer and Windows 11 22H2 system transient backdrop. Windows can disable visual effects. Older systems use a translucent rounded surface. The desktop layer can be hidden by Show desktop.
 
