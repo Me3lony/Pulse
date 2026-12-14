@@ -6,10 +6,12 @@ using System.Text.Json.Serialization;
 namespace Pulse;
 
 public enum Source { Bluetooth, BLE, Gatt, Hid, GameController, Windows }
-public enum Reason { None, Offline, NoData, Denied, Invalid, Failed, Timeout }
+public enum Reason { None, Offline, NoData, Denied, Invalid, Failed, Timeout, Busy }
 public record Reading(string Id, string Model, Source Source, int? Level = null, bool? Charging = null,
     Reason Error = Reason.NoData, string Maker = "", ushort? Vid = null, ushort? Pid = null)
 {
+    [JsonIgnore] public string? LegacyId { get; init; }
+    [JsonIgnore] public HidInfo[] Interfaces { get; init; } = [];
     public static string Key(string raw) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
     public Reading Checked() => Error == Reason.Offline ? this with { Level = null, Charging = null }
         : Level is < 0 or > 100 ? this with { Level = null, Error = Reason.Invalid }
@@ -31,6 +33,7 @@ public class Device
     public required Reading Data { get; set; }
     public string Alias { get; set; } = "";
     public bool Hidden { get; set; }
+    public bool AutoHidden { get; set; }
     public int Threshold { get; set; } = 20;
     public DateTimeOffset Seen { get; set; }
     public List<Sample> History { get; set; } = [];
@@ -88,11 +91,23 @@ public class Dashboard
     public List<Device> Apply(IEnumerable<Reading> rows, DateTimeOffset now)
     {
         List<Device> alerts = [];
-        var current = rows.Select(r => r.Checked()).GroupBy(r => r.Id)
-            .Select(g => g.OrderByDescending(r => r.Source == Source.Gatt && r.Level.HasValue)
-                .ThenByDescending(r => r.Error == Reason.Offline && r.Source is Source.BLE or Source.Bluetooth)
-                .ThenByDescending(r => r.Level.HasValue).ThenBy(r => r.Error == Reason.Offline).First())
-            .ToDictionary(r => r.Id);
+        var readings = rows.Select(r => r.Checked()).ToArray();
+        var current = readings.GroupBy(r => r.Id).Select(g => Receiver.Merge(g)).ToDictionary(r => r.Id);
+        // Old builds used a hash per HID interface. Only migrate exact matches from this scan.
+        foreach (var r in readings.Where(r => r.LegacyId != null && !current.ContainsKey(r.LegacyId)))
+        {
+            var old = Devices.Find(d => d.Data.Source == Source.Hid && d.Data.Id == r.LegacyId);
+            if (old == null) continue;
+            var target = Devices.Find(d => d.Data.Id == r.Id);
+            if (target == null) old.Data = old.Data with { Id = r.Id };
+            else if (old.History.Count == 0 && old.Alias == "" && old.Threshold == 20 && old.Hidden)
+                Devices.Remove(old);
+            else if (target.History.Count == 0 && target.Alias == "" && target.Threshold == 20 && target.Hidden)
+            {
+                Devices.Remove(target);
+                old.Data = old.Data with { Id = r.Id };
+            }
+        }
         foreach (var d in Devices)
             if (!current.ContainsKey(d.Data.Id)) d.Disconnect();
         foreach (var r in current.Values)
@@ -100,9 +115,11 @@ public class Dashboard
             var d = Devices.Find(x => x.Data.Id == r.Id);
             if (d == null)
             {
-                d = new() { Data = r, Hidden = r.Source == Source.Hid && r.Level == null };
+                bool autoHide = r.Source == Source.Hid && r.Level == null;
+                d = new() { Data = r, Hidden = autoHide, AutoHidden = autoHide };
                 Devices.Add(d);
             }
+            if (d.AutoHidden && r.Level.HasValue) d.AutoHidden = d.Hidden = false;
             if (d.Update(r, now)) alerts.Add(d);
         }
         return alerts;
@@ -114,6 +131,7 @@ public class Dashboard
         source = d.Data.Source.ToString(),
         vid = d.Data.Vid?.ToString("X4"),
         pid = d.Data.Pid?.ToString("X4"),
-        status = d.Data.Error.ToString()
+        status = d.Data.Error.ToString(),
+        hid = d.Data.Interfaces
     }), new JsonSerializerOptions { WriteIndented = true });
 }

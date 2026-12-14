@@ -9,7 +9,8 @@
     <AssemblyName>PULSE</AssemblyName>
     <OutputType>WinExe</OutputType>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>0.1.0-alpha</Version>
+    <DefineConstants Condition="'$(ReceiverPreview)' == 'true'">$(DefineConstants);RECEIVER_PREVIEW</DefineConstants>
+    <Version>0.1.1-preview.1</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SatelliteResourceLanguages>en;ru</SatelliteResourceLanguages>
     <SelfContained>true</SelfContained>

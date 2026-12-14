@@ -109,6 +109,7 @@ public partial class Widget
             Label(T("Window", "Окно"), true);
             Select([T("Normal", "Обычное"), T("Always on top", "Поверх окон"), T("Desktop", "Рабочий стол")], State.Layer, k => State.Layer = k);
             Toggle(T("Lock position", "Закрепить позицию"), State.Locked, v => State.Locked = v);
+#if !RECEIVER_PREVIEW
             using var run = Registry.CurrentUser.OpenSubKey(RunKey);
             Toggle(T("Launch at sign-in", "Запуск при входе в Windows"), run?.GetValue("PULSE") != null, enabled =>
             {
@@ -120,6 +121,7 @@ public partial class Widget
                 }
                 catch { MessageBox.Show(T("Cannot update startup", "Не удалось изменить автозапуск")); PanelPage(0); }
             });
+#endif
             Select(["English", "Русский"], State.Russian ? 1 : 0, k => { State.Russian = k == 1; options.Title = T("PULSE   /   Preferences", "PULSE   /   Настройки"); }, 2);
             Add(ButtonOf(T("Quit PULSE", "Закрыть PULSE"), () => Application.Current.Shutdown()));
             return;
@@ -134,7 +136,7 @@ public partial class Widget
                     try { File.WriteAllText(file.FileName, State.Report()); }
                     catch { MessageBox.Show(T("Cannot save report", "Ошибка сохранения отчёта")); }
             }));
-            Label(T("Export includes only source, status and VID/PID.", "В отчёте только источник данных, статус и VID/PID."));
+            Label(T("Export includes source, status, VID/PID, HID capabilities and error codes.", "В отчёте источник, статус, VID/PID, параметры HID и коды ошибок."));
             if (failures.Count > 0) Label(T("Unavailable adapters · ", "Недоступные адаптеры · ") + string.Join(", ", failures));
         }
         else Label(T("A threshold of 0 disables alerts. Drag the widget to move it.", "Порог 0 отключает уведомления. Перетаскивайте виджет мышью."));
@@ -146,6 +148,18 @@ public partial class Widget
             {
                 Label($"{r.Maker}  ·  {r.Model}\nVID {r.Vid?.ToString("X4") ?? "—"}   PID {r.Pid?.ToString("X4") ?? "—"}\n{Status(d)}\n" +
                     T("Last seen   ", "Последнее обновление   ") + (d.Seen == default ? "—" : d.Seen.ToLocalTime().ToString("g")));
+                if (r.Interfaces.Length > 0)
+                {
+                    var lines = r.Interfaces.Select(h => h.Page.HasValue ?
+                        $"{h.Page:X4}:{h.Usage:X4}   ·   {h.Input}/{h.Output}/{h.Feature}" : "—")
+                        .Zip(r.Interfaces, (s, h) => h.Win32.HasValue ? s + $"   ·   Win32 {h.Win32}" : s);
+                    Add(new Expander
+                    {
+                        Foreground = Foreground,
+                        Header = T("HID interfaces", "Интерфейсы HID") + $" ({r.Interfaces.Length})",
+                        Content = new TextBlock { Text = string.Join(Environment.NewLine, lines), Foreground = Muted, Margin = new(8) }
+                    });
+                }
                 continue;
             }
             var name = new TextBox { Text = d.Alias, MaxLength = 52, Margin = new(4), Padding = new(6), ToolTip = T("Display name", "Новое имя") };
@@ -161,7 +175,7 @@ public partial class Widget
             }
             buttons.Children.Add(ButtonOf("↑", () => Move(-1)));
             buttons.Children.Add(ButtonOf("↓", () => Move(1)));
-            buttons.Children.Add(ButtonOf(d.Hidden ? T("Show", "Показать") : T("Hide", "Скрыть"), () => { d.Hidden = !d.Hidden; Change(); PanelPage(page); }));
+            buttons.Children.Add(ButtonOf(d.Hidden ? T("Show", "Показать") : T("Hide", "Скрыть"), () => { d.AutoHidden = false; d.Hidden = !d.Hidden; Change(); PanelPage(page); }));
             Add(buttons);
             Range(T("Alert below or at", "Предупреждать при"), 0, 100, d.Threshold, v => d.Threshold = (int)v);
             if (d.History.Count > 0)

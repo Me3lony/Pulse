@@ -11,7 +11,11 @@ namespace Pulse;
 public partial class Widget : Window
 {
     static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PULSE");
+#if RECEIVER_PREVIEW
+    static readonly string FileName = Path.Combine(Folder, "receiver-preview.json");
+#else
     static readonly string FileName = Path.Combine(Folder, "state.json");
+#endif
     public Dashboard State { get; }
     public bool Light => State.Theme == 1 || State.Theme == 0 && Registry.GetValue(
         @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 1;
@@ -85,6 +89,9 @@ public partial class Widget : Window
             if (e.Button == Forms.MouseButtons.Left) { if (IsVisible) Hide(); else { Show(); Recover(); Layer(); } }
             else Settings();
         };
+#if RECEIVER_PREVIEW
+        tray.Text = "PULSE 0.1.1 • HID preview";
+#endif
         tray.Visible = true;
         timer.Tick += async (_, _) => await Refresh();
         Loaded += async (_, _) => { Recover(); Layer(); timer.Start(); await Refresh(); };
@@ -171,6 +178,8 @@ public partial class Widget : Window
         {
             Reason.Offline => T("Disconnected", "Отключено"),
             Reason.Denied => T("Access denied", "Нет доступа"),
+            Reason.Busy => T("Interface busy", "Интерфейс занят"),
+            Reason.NoData when r.Source == Source.Hid => T("No standard HID level", "Нет стандартного заряда HID"),
             Reason.Invalid => T("Invalid value", "Ошибка значения"),
             Reason.Failed => T("Read failed", "Ошибка чтения"),
             Reason.Timeout => T("Timed out", "Нет ответа"),

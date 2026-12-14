@@ -50,3 +50,38 @@ Check(d.Hours == null, "reset on increase");
 for (int i = 0; i < 1100; i++) d.Update(r, now.AddMinutes(40 + 6 * i));
 Check(d.History.Count == 1000 && d.Hours == null, "bounded history");
 Check(JsonSerializer.Deserialize<Dashboard>(JsonSerializer.Serialize(vm))!.Devices.Single().Alias == "personal", "settings persistence");
+
+var ids = Receiver.Ids(@"\\?\hid#vid_248a&pid_ff43&mi_01&col02#private#guid");
+Check(ids.Vid == 0x248A && ids.Pid == 0xFF43, "HID IDs without opening a device");
+Check(Receiver.Ids("VID_248A&PID_FF433").Vid == null, "ignore malformed IDs");
+var usb = Receiver.PhysicalUsb(@"USB\VID_248A&PID_FF43\port-a", ids.Vid, ids.Pid);
+var usb2 = Receiver.PhysicalUsb(@"USB\VID_248A&PID_FF43\port-b", ids.Vid, ids.Pid);
+Check(usb != null && usb2 != null && usb != usb2, "distinguish identical receivers");
+Check(Receiver.PhysicalUsb(@"USB\VID_248A&PID_FF43&MI_01\port-a", ids.Vid, ids.Pid) == null, "interface is not physical parent");
+Check(Receiver.Container("00000000-0000-0000-ffff-ffffffffffff") == null && Receiver.Container(Guid.Empty.ToString()) == null, "ignore shared host container");
+Check(Receiver.Failure(5) == Reason.Denied && Receiver.Failure(32) == Reason.Busy && Receiver.Failure(87) == Reason.Failed && Receiver.Failure(1167) == Reason.Offline, "separate access, busy, failure and removal");
+var device = new Reading(usb!, "private-model", Source.Hid, Vid: ids.Vid, Pid: ids.Pid);
+var HID = new Dashboard();
+var interfaces = new[]{
+ device with {LegacyId="private-a",Error=Reason.Denied, Interfaces=[new HidInfo(Win32:5)]},
+ device with {LegacyId="private-b",Error=Reason.Busy, Interfaces=[new HidInfo(Win32:32)]},
+ device with {LegacyId="private-c",Interfaces=[new HidInfo(0x0C,1,3,0,0)]}};
+HID.Apply(interfaces.Select(h => h with { Id = h.LegacyId!, LegacyId = null }), now);
+Check(HID.Devices.Count == 3, "simulate older install with three independent rows");
+HID.Devices[1].Alias = "desk";
+HID.Apply(interfaces, now);
+var one = HID.Devices.Single();
+Check(one.Alias == "desk" && one.Data.Interfaces.Length == 3, "migrate known legacy rows, keep alias");
+Check(one.Data.Error == Reason.NoData && one.Percent == "—", "no blanket denial from a restricted sibling");
+HID.Apply(interfaces.Reverse(), now);
+Check(HID.Devices.Count == 1 && HID.Devices[0].Data.Interfaces.Length == 3, "stable reversed enumeration");
+HID.Apply([.. interfaces, device with { Id = usb2! }], now);
+Check(HID.Devices.Count == 2, "two identical receivers remain two rows");
+HID.Apply([.. interfaces, new Reading(usb!, "private", Source.Windows, 73)], now);
+Check(one.Data.Level == 73 && one.Data.Vid == 0x248A && one.Data.Interfaces.Length == 3, "keep identifiers with Windows battery");
+var export = HID.Report();
+Check(export.Contains("FF43") && export.Contains("Win32") && !export.Contains("private") && !export.Contains("desk") && !export.Contains(usb!) && !export.Contains("port-a"), "export omits model, alias, paths and identity");
+Check(!one.Hidden, "automatically reveal receiver on first successful read");
+one.Hidden = true;
+HID.Apply([device with { Level = 42 }], now);
+Check(one.Hidden, "preserve user-hidden receiver");

@@ -22,9 +22,7 @@ static class Properties
         byte.TryParse(d.Value(Battery), out var n) && n <= 100 ? n : null;
     internal static string Identity(this DeviceInformation d, string key = Container)
     {
-        var id = d.Value(key);
-        return Reading.Key(Guid.TryParse(id, out var g) && g != Guid.Empty &&
-            g != new Guid("00000000-0000-0000-ffff-ffffffffffff") ? g.ToString() : d.Id);
+        return Receiver.Container(d.Value(key)) ?? Reading.Key(d.Id);
     }
 }
 
@@ -67,7 +65,7 @@ sealed class Radio(bool ble) : IAdapter
     static async Task<Reading> Battery(string id, Reading row)
     {
         using var peripheral = await BluetoothLEDevice.FromIdAsync(id);
-        if (peripheral == null) return row with { Error = Reason.Denied };
+        if (peripheral == null) return row with { Error = Reason.Failed };
         if (peripheral.ConnectionStatus != BluetoothConnectionStatus.Connected)
             return row with { Error = Reason.Offline };
         row = row with { Source = Source.Gatt };
