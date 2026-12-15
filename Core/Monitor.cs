@@ -10,6 +10,7 @@ public enum Reason { None, Offline, NoData, Denied, Invalid, Failed, Timeout, Bu
 public record Reading(string Id, string Model, Source Source, int? Level = null, bool? Charging = null,
     Reason Error = Reason.NoData, string Maker = "", ushort? Vid = null, ushort? Pid = null)
 {
+    [JsonIgnore] public bool? Connected { get; init; }
     [JsonIgnore] public string? LegacyId { get; init; }
     [JsonIgnore] public HidInfo[] Interfaces { get; init; } = [];
     public static string Key(string raw) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));

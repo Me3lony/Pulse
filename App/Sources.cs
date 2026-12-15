@@ -33,8 +33,10 @@ sealed class DeviceNodes : IAdapter
     {
         var nodes = await DeviceInformation.FindAllAsync("System.Devices.Present:=System.StructuredQueryType.Boolean#True",
             new[] { Properties.Battery, Properties.Container, Properties.Manufacturer }, DeviceInformationKind.Device);
-        return nodes.Where(d => d.Level() != null).Select(d => new Reading(d.Identity(), d.Name,
-            Source.Windows, d.Level(), Maker: d.Value(Properties.Manufacturer))).ToList();
+        return nodes.Select(d => new Reading(d.Identity(), d.Name, Source.Windows,
+            d.Level() ?? (d.Id.StartsWith("BTH", StringComparison.OrdinalIgnoreCase)
+                ? DeviceIdentity.BatteryLevel(d.Id) : null), Maker: d.Value(Properties.Manufacturer)))
+            .Where(r => r.Level.HasValue).ToList();
     }
 }
 
@@ -52,9 +54,10 @@ sealed class Radio(bool ble) : IAdapter
     }
     async Task<Reading> Read(DeviceInformation d)
     {
+        bool? connected = d.Properties.TryGetValue(Connected, out var c) ? c as bool? : null;
         var row = new Reading(d.Identity(Container), d.Name, ble ? Source.BLE : Source.Bluetooth,
-            d.Level(), Maker: d.Value(Properties.Manufacturer));
-        if (d.Properties.TryGetValue(Connected, out var c) && c is false)
+            d.Level(), Maker: d.Value(Properties.Manufacturer)) { Connected = connected };
+        if (connected == false)
             return row with { Error = Reason.Offline, Level = null };
         if (!ble || row.Level.HasValue) return row;
         try { return await Battery(d.Id, row).WaitAsync(TimeSpan.FromSeconds(10)); }
@@ -67,8 +70,8 @@ sealed class Radio(bool ble) : IAdapter
         using var peripheral = await BluetoothLEDevice.FromIdAsync(id);
         if (peripheral == null) return row with { Error = Reason.Failed };
         if (peripheral.ConnectionStatus != BluetoothConnectionStatus.Connected)
-            return row with { Error = Reason.Offline };
-        row = row with { Source = Source.Gatt };
+            return row with { Error = Reason.Offline, Connected = false };
+        row = row with { Source = Source.Gatt, Connected = true };
         var result = await peripheral.GetGattServicesForUuidAsync(GattServiceUuids.Battery);
         if (result.Status != GattCommunicationStatus.Success) return Failure(result.Status, row);
         try

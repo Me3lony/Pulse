@@ -15,6 +15,22 @@ static class DeviceIdentity
         public uint Property = property;
     }
 
+    static readonly Guid BluetoothBattery = new("104ea319-6ee2-4701-bd47-8ddbf425bbe5");
+
+    // DeviceInformation may not project this property from a Bluetooth/PnP child.
+    // Ask the present Windows devnode directly; never read phantom nodes.
+    public static int? BatteryLevel(string instanceId)
+    {
+        if (CM_Locate_DevNodeW(out var node, instanceId, 0) != 0) return null;
+        var key = new Key(BluetoothBattery, 2);
+        var bytes = new byte[1];
+        uint size = 1;
+        var result = CM_Get_DevNode_PropertyW(node, ref key, out var type, bytes, ref size, 0);
+        const uint DevPropTypeByte = 0x03;
+        return result == 0 && type == DevPropTypeByte && size == 1 && bytes[0] <= 100
+            ? bytes[0] : null;
+    }
+
     public static string ForHid(DeviceInformation d, ushort? vid, ushort? pid)
     {
         var container = Receiver.Container(d.Value(Properties.Container));

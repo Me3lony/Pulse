@@ -42,10 +42,17 @@ public static partial class Receiver
 
     public static Reading Merge(IEnumerable<Reading> group)
     {
-        var rows = group.ToArray();
+        var rows = group.Select(r => r.Checked()).ToArray();
+        // Windows may expose both Classic and BLE endpoints for one physical device.
+        // An offline sibling must not hide a connected endpoint or its Windows reading.
+        bool Radio(Reading r) => r.Source is Source.BLE or Source.Bluetooth or Source.Gatt;
+        bool connected = rows.Any(r => Radio(r) && r.Connected == true && r.Error != Reason.Offline);
+        bool hasLiveLevel = rows.Any(r => r.Level.HasValue && r.Source != Source.Windows);
+        bool preferOffline = !connected && !hasLiveLevel;
         var best = rows.OrderByDescending(r => r.Source == Source.Gatt && r.Level.HasValue)
-            .ThenByDescending(r => r.Error == Reason.Offline && r.Source is Source.BLE or Source.Bluetooth)
+            .ThenByDescending(r => preferOffline && r.Error == Reason.Offline && Radio(r))
             .ThenByDescending(r => r.Level.HasValue)
+            .ThenByDescending(r => r.Connected == true && r.Error != Reason.Offline)
             .ThenByDescending(r => r.Error == Reason.NoData)
             .ThenBy(r => r.Error == Reason.Offline).First();
         var hid = rows.FirstOrDefault(r => r.Source == Source.Hid && r.Vid.HasValue && r.Pid.HasValue);
